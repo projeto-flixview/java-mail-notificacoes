@@ -6,9 +6,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import flixview.model.Notificacao;
 import flixview.repository.NotificacaoDAO;
 import jakarta.mail.MessagingException;
-
+import java.io.IOException;
 import java.sql.SQLException;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 public class NotificacaoService {
 
@@ -47,18 +49,41 @@ public class NotificacaoService {
                             notificacao.getPayload()
                     );
 
-                    String mensagem = payload.path("mensagem").asText();
+                    StringBuilder mensagem = new StringBuilder();
 
-                    if (mensagem.isBlank()) {
+                    Iterator<Map.Entry<String, JsonNode>> campos =
+                            payload.fields();
+
+                    while (campos.hasNext()) {
+
+                        Map.Entry<String, JsonNode> campo = campos.next();
+
+                        String valor;
+
+                        if (campo.getValue().isNull()) {
+                            valor = "Não informado";
+                        } else if (campo.getValue().isContainerNode()) {
+                            valor = campo.getValue().toString();
+                        } else {
+                            valor = campo.getValue().asText();
+                        }
+
+                        mensagem.append(campo.getKey())
+                                .append(": ")
+                                .append(valor)
+                                .append("\n\n");
+                    }
+
+                    if (mensagem.isEmpty()) {
                         throw new IllegalArgumentException(
-                                "A notificação não possui uma mensagem."
+                                "O conteúdo da notificação está vazio."
                         );
                     }
 
                     emailService.enviarEmail(
                             notificacao.getEmail(),
                             notificacao.getAssunto(),
-                            mensagem
+                            mensagem.toString()
                     );
 
                     notificacaoDAO.marcarComoEnviado(notificacao.getId());
@@ -68,7 +93,7 @@ public class NotificacaoService {
                     );
 
                 } catch (MessagingException | IllegalStateException |
-                         IllegalArgumentException | java.io.IOException e) {
+                         IllegalArgumentException | IOException e) {
 
                     notificacaoDAO.marcarComoFalha(notificacao.getId());
 
