@@ -1,10 +1,11 @@
+
 package flixview;
 
 import flixview.service.NotificacaoService;
 
 public class Aplicacao {
 
-    private static final long INTERVALO_PROCESSAMENTO_MS = 5 * 60 * 1000L;
+    private static final long INTERVALO_PROCESSAMENTO_MS = 30 * 1000L;
 
     public static void main(String[] args) {
 

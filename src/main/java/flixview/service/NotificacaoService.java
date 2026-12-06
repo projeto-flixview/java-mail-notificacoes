@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import flixview.model.Notificacao;
 import flixview.repository.NotificacaoDAO;
 import jakarta.mail.MessagingException;
+
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.Iterator;
@@ -35,15 +36,29 @@ public class NotificacaoService {
 
             for (Notificacao notificacao : notificacoes) {
 
+                boolean reservado;
+
                 try {
 
-                    boolean reservado = notificacaoDAO.marcarComoEnviando(
+                    reservado = notificacaoDAO.marcarComoEnviando(
                             notificacao.getId()
                     );
 
-                    if (!reservado) {
-                        continue;
-                    }
+                } catch (SQLException e) {
+
+                    System.err.println(
+                            "Erro ao reservar notificação: " + notificacao.getId()
+                    );
+
+                    e.printStackTrace();
+                    continue;
+                }
+
+                if (!reservado) {
+                    continue;
+                }
+
+                try {
 
                     JsonNode payload = objectMapper.readTree(
                             notificacao.getPayload()
@@ -86,20 +101,27 @@ public class NotificacaoService {
                             mensagem.toString()
                     );
 
+                } catch (MessagingException | IllegalStateException |
+                         IllegalArgumentException | IOException e) {
+
+                    registrarFalha(notificacao, e);
+                    continue;
+                }
+
+                try {
+
                     notificacaoDAO.marcarComoEnviado(notificacao.getId());
 
                     System.out.println(
                             "Notificação enviada para: " + notificacao.getEmail()
                     );
 
-                } catch (MessagingException | IllegalStateException |
-                         IllegalArgumentException | IOException e) {
+                } catch (SQLException e) {
 
-                    notificacaoDAO.marcarComoFalha(notificacao.getId());
-
-                    System.out.println(
-                            "Erro ao enviar notificação para: "
-                                    + notificacao.getEmail()
+                    System.err.println(
+                            "O e-mail pode ter sido enviado, mas não foi possível "
+                                    + "atualizar seu status no banco. ID: "
+                                    + notificacao.getId()
                     );
 
                     e.printStackTrace();
@@ -108,7 +130,30 @@ public class NotificacaoService {
 
         } catch (SQLException e) {
 
-            System.out.println("Erro ao processar a fila de notificações.");
+            System.err.println("Erro ao consultar ou recuperar a fila de notificações.");
+            e.printStackTrace();
+        }
+    }
+
+    private void registrarFalha(Notificacao notificacao, Exception erro) {
+
+        System.err.println(
+                "Erro ao enviar notificação para: " + notificacao.getEmail()
+        );
+
+        erro.printStackTrace();
+
+        try {
+
+            notificacaoDAO.marcarComoFalha(notificacao.getId());
+
+        } catch (SQLException e) {
+
+            System.err.println(
+                    "Não foi possível registrar a falha da notificação: "
+                            + notificacao.getId()
+            );
+
             e.printStackTrace();
         }
     }

@@ -22,9 +22,13 @@ public class EmailService {
         String senha = System.getenv("SMTP_PASSWORD");
         String remetente = System.getenv("SMTP_FROM");
 
-        if (host == null || porta == null || usuario == null || senha == null) {
+        if (host == null || host.isBlank()
+                || porta == null || porta.isBlank()
+                || usuario == null || usuario.isBlank()
+                || senha == null || senha.isBlank()) {
+
             throw new IllegalStateException(
-                    "As variáveis de ambiente SMTP não foram configuradas."
+                    "As variáveis de ambiente SMTP não foram configuradas corretamente."
             );
         }
 
@@ -39,6 +43,10 @@ public class EmailService {
         propriedades.put("mail.smtp.auth", "true");
         propriedades.put("mail.smtp.starttls.enable", "true");
         propriedades.put("mail.smtp.starttls.required", "true");
+
+        propriedades.put("mail.smtp.connectiontimeout", "10000");
+        propriedades.put("mail.smtp.timeout", "10000");
+        propriedades.put("mail.smtp.writetimeout", "10000");
 
         Session sessao = Session.getInstance(propriedades,
                 new jakarta.mail.Authenticator() {
@@ -55,6 +63,7 @@ public class EmailService {
                 Message.RecipientType.TO,
                 InternetAddress.parse(destinatario)
         );
+
         email.setSubject(assunto, "UTF-8");
         email.setText(mensagem, "UTF-8");
 

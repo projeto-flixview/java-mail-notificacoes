@@ -3,6 +3,7 @@ package flixview.repository;
 
 import flixview.config.ConexaoBanco;
 import flixview.model.Notificacao;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -65,13 +66,13 @@ public class NotificacaoDAO {
     public boolean marcarComoEnviando(Long id) throws SQLException {
 
         String sql = """
-        UPDATE dashboard_notification_outbox
-        SET status = 'ENVIANDO',
-            proxima_tentativa = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 10 MINUTE)
-        WHERE id = ?
-          AND status = 'PENDENTE'
-          AND proxima_tentativa <= CURRENT_TIMESTAMP
-        """;
+                UPDATE dashboard_notification_outbox
+                SET status = 'ENVIANDO',
+                    proxima_tentativa = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 10 MINUTE)
+                WHERE id = ?
+                  AND status = 'PENDENTE'
+                  AND proxima_tentativa <= CURRENT_TIMESTAMP
+                """;
 
         try (Connection conexao = ConexaoBanco.conectar();
              PreparedStatement consulta = conexao.prepareStatement(sql)) {
@@ -87,12 +88,12 @@ public class NotificacaoDAO {
     public void marcarComoEnviado(Long id) throws SQLException {
 
         String sql = """
-            UPDATE dashboard_notification_outbox
-            SET status = 'ENVIADO',
-                enviado_em = CURRENT_TIMESTAMP
-            WHERE id = ?
-              AND status = 'ENVIANDO'
-            """;
+                UPDATE dashboard_notification_outbox
+                SET status = 'ENVIADO',
+                    enviado_em = CURRENT_TIMESTAMP
+                WHERE id = ?
+                  AND status = 'ENVIANDO'
+                """;
 
         try (Connection conexao = ConexaoBanco.conectar();
              PreparedStatement consulta = conexao.prepareStatement(sql)) {
@@ -105,23 +106,22 @@ public class NotificacaoDAO {
     public void marcarComoFalha(Long id) throws SQLException {
 
         String sql = """
-            
                 UPDATE dashboard_notification_outbox
-            SET tentativas = tentativas + 1,
-                status = CASE
-                    WHEN tentativas + 1 >= 3 THEN 'FALHA'
-                    ELSE 'PENDENTE'
-                END,
-                proxima_tentativa = CASE
-                    WHEN tentativas = 0
-                        THEN DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 1 MINUTE)
-                    WHEN tentativas = 1
-                        THEN DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 5 MINUTE)
-                    ELSE CURRENT_TIMESTAMP
-                END
-            WHERE id = ?
-              AND status = 'ENVIANDO'
-            """;
+                SET status = CASE
+                        WHEN tentativas + 1 >= 3 THEN 'FALHA'
+                        ELSE 'PENDENTE'
+                    END,
+                    proxima_tentativa = CASE
+                        WHEN tentativas = 0
+                            THEN DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 1 MINUTE)
+                        WHEN tentativas = 1
+                            THEN DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 5 MINUTE)
+                        ELSE CURRENT_TIMESTAMP
+                    END,
+                    tentativas = tentativas + 1
+                WHERE id = ?
+                  AND status = 'ENVIANDO'
+                """;
 
         try (Connection conexao = ConexaoBanco.conectar();
              PreparedStatement consulta = conexao.prepareStatement(sql)) {
@@ -134,12 +134,22 @@ public class NotificacaoDAO {
     public void recuperarNotificacoesAbandonadas() throws SQLException {
 
         String sql = """
-            UPDATE dashboard_notification_outbox
-            SET status = 'PENDENTE',
-                proxima_tentativa = CURRENT_TIMESTAMP
-            WHERE status = 'ENVIANDO'
-              AND proxima_tentativa <= CURRENT_TIMESTAMP
-            """;
+                UPDATE dashboard_notification_outbox
+                SET status = CASE
+                        WHEN tentativas + 1 >= 3 THEN 'FALHA'
+                        ELSE 'PENDENTE'
+                    END,
+                    proxima_tentativa = CASE
+                        WHEN tentativas = 0
+                            THEN DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 1 MINUTE)
+                        WHEN tentativas = 1
+                            THEN DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 5 MINUTE)
+                        ELSE CURRENT_TIMESTAMP
+                    END,
+                    tentativas = tentativas + 1
+                WHERE status = 'ENVIANDO'
+                  AND proxima_tentativa <= CURRENT_TIMESTAMP
+                """;
 
         try (Connection conexao = ConexaoBanco.conectar();
              PreparedStatement consulta = conexao.prepareStatement(sql)) {
@@ -148,5 +158,3 @@ public class NotificacaoDAO {
         }
     }
 }
-
-
